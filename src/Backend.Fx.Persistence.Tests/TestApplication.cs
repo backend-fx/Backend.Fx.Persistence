@@ -1,5 +1,8 @@
+using System.Collections.Generic;
 using System.Data.Common;
+using System.Reflection;
 using Backend.Fx.Execution;
+using Backend.Fx.Execution.Features;
 using Backend.Fx.Execution.SimpleInjector;
 using Backend.Fx.Logging;
 using Backend.Fx.Persistence.Abstractions;
@@ -16,11 +19,7 @@ public sealed class TestApplication : BackendFxApplication
         IDatabaseBootstrapper? databaseBootstrapper = null,
         bool enableTransactions = true
     )
-        : base(
-            new SimpleInjectorCompositionRoot(),
-            A.Fake<IExceptionLogger>(),
-            typeof(TestApplication).Assembly
-        )
+        : base(new SimpleInjectorCompositionRoot(), A.Fake<IExceptionLogger>())
     {
         var persistenceFeature = new PersistenceFeature(
             dbDataSource,
@@ -30,5 +29,13 @@ public sealed class TestApplication : BackendFxApplication
         );
 
         EnableFeature(persistenceFeature);
+        EnableFeature(new ThisAssemblyFeature());
+    }
+
+    private class ThisAssemblyFeature : IFeature
+    {
+        public void Enable(IBackendFxApplication application) { }
+
+        public IEnumerable<Assembly> Assemblies => [GetType().Assembly];
     }
 }
