@@ -1,5 +1,6 @@
 using System;
 using System.Data.Common;
+using System.Threading.Tasks;
 using Backend.Fx.Persistence.Postgres.Sequences;
 using JetBrains.Annotations;
 using NodaTime;
@@ -46,7 +47,7 @@ public abstract class PostgresTestDatabaseBuilder
 /// is kept, until databases are overwritten.
 /// </summary>
 [PublicAPI]
-public class PostgresTestDatabase
+public class PostgresTestDatabase : IDisposable, IAsyncDisposable
 {
     public string TestDbName { get; }
 
@@ -67,7 +68,7 @@ public class PostgresTestDatabase
 
         // use the system connection string to drop and create the database
         {
-            var adminDataSource = NpgsqlDataSource.Create(connectionStringBuilder);
+            using var adminDataSource = NpgsqlDataSource.Create(connectionStringBuilder);
             TestDbName = TestDbNameGenerator.GetNextDbName(adminDataSource, databaseNamePrefix);
             var postgresUtil = new PostgresDbUtil(adminDataSource);
             postgresUtil.EnsureDroppedDatabase(TestDbName);
@@ -84,23 +85,32 @@ public class PostgresTestDatabase
         connectionStringBuilder.Database = TestDbName;
         ConnectionStringBuilder = connectionStringBuilder;
 
-        var builder = new NpgsqlDataSourceBuilder(ConnectionStringBuilder.ConnectionString);
-        builder.UseNodaTime();
-        DataSource = builder.Build();
-
-        // check connection as app user (not "postgres")
         new PostgresTcpSocketAvailabilityAwaiter(
             connectionStringBuilder.ConnectionString
         ).WaitForDatabase(Duration.FromSeconds(10));
+
+        var builder = new NpgsqlDataSourceBuilder(ConnectionStringBuilder.ConnectionString);
+        builder.UseNodaTime();
+        DataSource = builder.Build();
     }
 
     public NpgsqlConnectionStringBuilder ConnectionStringBuilder { get; }
 
+    public void Dispose()
+    {
+        DataSource.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await DataSource.DisposeAsync().ConfigureAwait(false);
+        GC.SuppressFinalize(this);
+    }
+
     private static class TestDbNameGenerator
     {
         private static readonly object SyncLock = new();
-
-        private static NextTestDbNumSequence? _sequence;
 
         /// <summary>
         /// This method uses a sequence to create a <i>somewhat</i> unique test databases name. What means "somewhat unique"?
@@ -123,13 +133,9 @@ public class PostgresTestDatabase
         {
             lock (SyncLock)
             {
-                if (_sequence == null)
-                {
-                    _sequence = new NextTestDbNumSequence(dbDataSource);
-                    _sequence.EnsureExistence();
-                }
-
-                return $"{databaseNamePrefix}_{_sequence.GetNextValue() % 100:00}";
+                var sequence = new NextTestDbNumSequence(dbDataSource);
+                sequence.EnsureExistence();
+                return $"{databaseNamePrefix}_{sequence.GetNextValue() % 100:00}";
             }
         }
 

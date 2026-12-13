@@ -1,5 +1,6 @@
 using System;
 using System.Data;
+using System.Threading.Tasks;
 using Backend.Fx.Persistence.AdoNet;
 using JetBrains.Annotations;
 using Npgsql;
@@ -8,7 +9,7 @@ namespace Backend.Fx.Persistence.Postgres;
 
 [PublicAPI]
 [Obsolete]
-public class PostgresConnectionFactory : IDbConnectionFactory
+public class PostgresConnectionFactory : IDbConnectionFactory, IDisposable, IAsyncDisposable
 {
     private readonly NpgsqlConnectionStringBuilder _connectionStringBuilder;
     private readonly NpgsqlDataSource _dataSource;
@@ -33,5 +34,17 @@ public class PostgresConnectionFactory : IDbConnectionFactory
     public IDbConnection Create()
     {
         return _dataSource.CreateConnection();
+    }
+
+    public void Dispose()
+    {
+        _dataSource.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _dataSource.DisposeAsync().ConfigureAwait(false);
+        GC.SuppressFinalize(this);
     }
 }
