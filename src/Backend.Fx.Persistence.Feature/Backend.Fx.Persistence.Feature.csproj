@@ -24,7 +24,7 @@
         <PackageReference Include="Backend.Fx.Execution" Version="1.1.13" />
         <PackageReference
             Include="Microsoft.SourceLink.GitHub"
-            Version="10.0.404"
+            Version="10.0.405"
             PrivateAssets="All"
         />
     </ItemGroup>
