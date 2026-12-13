@@ -38,7 +38,7 @@ public abstract class OraclePackage(OracleConnection oracleConnection, string pa
             );
             var sql = $"SELECT * FROM TABLE({PackageName}.{functionName}({paramDeclarations}))";
 
-            var command = oracleConnection.CreateCommand();
+            using var command = oracleConnection.CreateCommand();
             command.BindByName = true;
             command.CommandText = sql;
             command.CommandType = CommandType.StoredProcedure;
@@ -64,7 +64,7 @@ public abstract class OraclePackage(OracleConnection oracleConnection, string pa
         {
             try
             {
-                var command = new OracleCommand($"{PackageName}.{procedureName}")
+                using var command = new OracleCommand($"{PackageName}.{procedureName}")
                 {
                     BindByName = true,
                     CommandType = CommandType.StoredProcedure,
@@ -94,7 +94,7 @@ public abstract class OraclePackage(OracleConnection oracleConnection, string pa
             {
                 var result = new Collection<TResult>();
 
-                var command = new OracleCommand($"{PackageName}.{procedureName}")
+                using var command = new OracleCommand($"{PackageName}.{procedureName}")
                 {
                     BindByName = true,
                     CommandType = CommandType.StoredProcedure,
